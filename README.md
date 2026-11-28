@@ -31,11 +31,13 @@ Snapshot and recent modes preserve an existing database. Use full mode to refres
 
 The initial snapshot contains **24,223,264 citation rows**, of which **23,548,353** have a usable issue time and coordinates within the guide's SF bounds. Its latest mapped issue date is **November 22, 2026**. The archive includes **996,271 curb policy rows**, **37,878 sweeping records**, **38,847 meter inventory records** and **884,832 meter schedule rows**. Local imports can move these dates and counts forward.
 
-The LFS object is `snapshots/parking.duckdb.zst`. It expands to `data/parking.duckdb`. It retains public citation numbers for row-level reconciliation, and excludes vehicle plates and plate states, curb editor usernames, meter comments and NFC keys. The local full importer reads the city's original schema. To prepare a new public snapshot from that original schema, run `uv run --locked python scripts/package_snapshot.py`, copy `data/holidays.json` to `snapshots/holidays.json`, and stage the two snapshot files together. The packager creates a new DuckDB file and checks row counts before compressing it. Git LFS verifies the downloaded object's SHA-256. To obtain just the code, clone with `GIT_LFS_SKIP_SMUDGE=1`.
+The LFS object is `snapshots/parking.duckdb.zst`. It expands to `data/parking.duckdb`. The citation table includes `citation_number`, `vehicle_plate`, and `vehicle_plate_state` as published by DataSF. The packager excludes curb editor usernames, meter comments, and NFC keys from the reference tables. The local full importer reads the city's original schema. To prepare a new public snapshot from that schema, run `uv run --locked python scripts/package_snapshot.py`, copy `data/holidays.json` to `snapshots/holidays.json`, and stage the two snapshot files together. The packager creates a new DuckDB file and checks row counts before compressing it. Git LFS verifies the downloaded object's SHA-256. To obtain just the code, clone with `GIT_LFS_SKIP_SMUDGE=1`.
+
+If you expanded an older snapshot, move `data/parking.duckdb` to a backup path before rerunning `scripts/prepare-data.sh snapshot`. The script preserves existing local databases.
 
 | Table | Contents |
 | --- | --- |
-| `citations` | Historical issue time, violation, location, geography and fine |
+| `citations` | Citation number, issue time, violation, location, geography, fine, and published plate and state fields |
 | `policies`, `sweeping` | Curb rules, geometry, street names, sweeping sides and recurrence |
 | `meters`, `meter_policies` | Meter inventory, schedules, rates and stay limits |
 | `zones`, `events` | Indexed curb geometry and mapped ticket events used by the guide |

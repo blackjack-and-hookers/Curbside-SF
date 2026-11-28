@@ -10,10 +10,10 @@ import duckdb
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "data/parking.duckdb"
 DEST = ROOT / "snapshots/parking.duckdb.zst"
-# Allow-list citation columns so a future source change cannot add vehicle IDs.
+# Preserve the published DataSF citation fields without implicitly adding new ones.
 CITATIONS = """citation_number, citation_issued_datetime, violation, violation_description,
-    citation_location, fine_amount, date_added, the_geom, supervisor_district,
-    analysis_neighborhood, latitude, longitude, data_as_of, data_loaded_at"""
+    citation_location, vehicle_plate_state, vehicle_plate, fine_amount, date_added, the_geom,
+    supervisor_district, analysis_neighborhood, latitude, longitude, data_as_of, data_loaded_at"""
 PROJECTIONS = {
     "citations": CITATIONS,
     "policies": "* EXCLUDE (created_user, last_edited_user)",
