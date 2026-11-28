@@ -61,7 +61,7 @@ To run the same tests locally after preparing the database:
 ```sh
 uv run --locked python mobile/export.py
 uv run --locked playwright install chromium
-uv run --locked pytest -q
+uv run --locked python -m pytest -q
 ```
 
 ## Data and analysis

@@ -36,7 +36,7 @@ jobs:
       - run: npm ci --prefix mobile
       - run: uv run --locked python mobile/prepare.py
       - run: uv run --locked playwright install --with-deps chromium
-      - run: uv run --locked pytest -q
+      - run: uv run --locked python -m pytest -q
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: offline-web-assets
@@ -61,7 +61,7 @@ jobs:
         with:
           name: offline-web-assets
           path: mobile/www
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
       - working-directory: mobile
         run: |
           npm ci
