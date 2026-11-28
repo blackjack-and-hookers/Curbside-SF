@@ -1,10 +1,12 @@
 """Offline map query used by both native clients, in a local Python worker."""
 
-import itertools
+import base64
+import gzip
 import math
-from collections import Counter
+import struct
 from datetime import date, datetime
 
+from citation_stats import project, segment_match, summarize
 from parking import SF, SIDE, safe_parking, time_label
 
 MX, MY = 87900, 111000
@@ -20,82 +22,42 @@ OPPOSITE = {
 }
 
 
-def project(lon, lat, lines):
-    best = (float("inf"), lon, lat)
-    for line in lines:
-        for a, b in itertools.pairwise(line):
-            x, y = (a[0] - lon) * MX, (a[1] - lat) * MY
-            dx, dy = (b[0] - a[0]) * MX, (b[1] - a[1]) * MY
-            t = max(0, min(1, -(x * dx + y * dy) / (dx * dx + dy * dy or 1)))
-            distance = math.hypot(x + t * dx, y + t * dy)
-            if distance < best[0]:
-                best = distance, a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])
-    return best
-
-
 def geometry(zone):
     return {"type": "MultiLineString", "coordinates": zone[7]}
 
 
-def ticket_counts(rows, lon, lat, start, duration, mode, day, hour, meter, first):
-    cells = Counter()
-    week = [[0] * 24 for _ in range(7)]
-    buckets = {}
-    keys = {}
-    days = {}
-    for offset in range(duration):
-        stamp = start + offset * 60
-        t = datetime.fromtimestamp(stamp, SF)
-        bucket = (t.date(), t.hour)
-        item = buckets.setdefault(
-            bucket, {"start": time_label(stamp), "end": None, "count": 0}
+def packed_events(archives, types, live_first=None):
+    for archive in archives:
+        data = gzip.decompress(base64.b64decode(archive))
+        for lon, lat, issue, minutes, code_id in struct.iter_unpack("<iiHHH", data):
+            ordinal = issue + 693596
+            if live_first is None or ordinal < live_first:
+                yield (
+                    lon / 1000000 - 123,
+                    lat / 1000000 + 37,
+                    ordinal,
+                    minutes & 32767,
+                    minutes & 32768,
+                    types[code_id][0],
+                )
+
+
+def ticket_events(rows, archives, meta):
+    live_first = meta.get("liveFirst")
+    ordinal = date.fromisoformat(live_first).toordinal() if live_first else None
+    yield from packed_events(archives, meta["types"], ordinal)
+    for _, lon, lat, issue, minute, meter, *code in (r for r in rows if r[0] == "t"):
+        yield (
+            lon,
+            lat,
+            date.fromisoformat(issue).toordinal(),
+            minute,
+            meter,
+            code[0] if code else "",
         )
-        item["end"] = time_label(stamp + 60)
-        keys[t.weekday(), t.hour * 60 + t.minute] = item
-    total = 0
-    for _, x, y, issue, minute, is_meter in rows:
-        if issue < first or (meter and not is_meter):
-            continue
-        dx, dy = (x - lon) * MX, (y - lat) * MY
-        if dx * dx + dy * dy > 150**2:
-            continue
-        if issue not in days:
-            days[issue] = date.fromisoformat(issue).weekday()
-        w = days[issue]
-        h = minute // 60
-        week[w][h] += 1
-        total += 1
-        bucket = keys.get((w, minute))
-        if bucket:
-            bucket["count"] += 1
-        if {
-            "total": True,
-            "day": w == day,
-            "hour": h == hour,
-            "dayhour": w == day and h == hour,
-            "scope": bucket is not None,
-        }[mode]:
-            cells[math.floor(dx / 30), math.floor(dy / 30)] += 1
-    bars = list(buckets.values())
-    return {
-        "cells": [
-            [lon + (x + 0.5) * 30 / MX, lat + (y + 0.5) * 30 / MY, n]
-            for (x, y), n in cells.items()
-        ],
-        "week": week,
-        "days": [sum(d) for d in week],
-        "hours": [sum(w[h] for w in week) for h in range(24)],
-        "count": sum(cells.values()),
-        "total": total,
-        "radius": 150,
-        "cell": 30,
-        "bars": bars,
-        "matched": sum(b["count"] for b in bars),
-        "peak": max(b["count"] for b in bars),
-    }
 
 
-def lookup(rows, meta, p):
+def lookup(rows, meta, p, archives=()):
     lon, lat = float(p["lon"]), float(p["lat"])
     zones = {r[1]: r for r in rows if r[0] == "z"}
     near = sorted((project(lon, lat, z[7]), i) for i, z in zones.items())
@@ -155,18 +117,18 @@ def lookup(rows, meta, p):
     )
     weekday = int(p.get("day", now.weekday()))
     hour = int(p.get("hour", now.hour))
-    first = meta["first"]
-    tickets = ticket_counts(
-        (r for r in rows if r[0] == "t"),
+    first = date.fromisoformat(meta["first"])
+    latest = date.fromisoformat(meta["latest"])
+    tickets = summarize(
+        ticket_events(rows, archives, meta),
         lon,
         lat,
         start,
         guide["windows"][p["window"]],
-        p["filter"],
-        weekday,
-        hour,
-        p["tickets"] == "meter",
+        p,
         first,
+        latest,
+        segment_match(z, (zones[i] for (d, _, _), i in near if d <= 260), project),
     )
     return {
         "street": z[2],
@@ -185,10 +147,11 @@ def lookup(rows, meta, p):
             for r in sweeps
         ],
         "tickets": tickets,
+        "types": meta["types"],
         "coverage": {
-            "first_ticket": first,
+            "first_ticket": first.isoformat(),
             "latest_ticket": meta["latest"],
-            "partial": True,
+            "partial": meta["partial"],
         },
         "now": time_label(start),
         "start": start,

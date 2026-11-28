@@ -132,7 +132,7 @@ export async function capture(lat, lon, manifest, status) {
     ),
     rows(
       "ab4h-6ztd",
-      "citation_issued_datetime,latitude,longitude,violation_desc",
+      "citation_issued_datetime,latitude,longitude,violation,violation_desc",
       "citation_issued_datetime >= '" +
         first +
         "' AND citation_issued_datetime < '" +
@@ -207,8 +207,12 @@ export async function capture(lat, lon, manifest, status) {
       +p.latitude,
       (byPost.get(p.post_id) || []).map((k) => cols(manifest.meterFields, k)),
     ]);
+  const codes = new Map();
   for (const t of tickets) {
     const issue = t.citation_issued_datetime;
+    const code = (t.violation || "").trim();
+    if (!codes.has(code)) codes.set(code, [code, (t.violation_desc || "").trim(), 0]);
+    codes.get(code)[2]++;
     records.push([
       "t",
       +t.longitude,
@@ -216,13 +220,16 @@ export async function capture(lat, lon, manifest, status) {
       issue.slice(0, 10),
       +issue.slice(11, 13) * 60 + +issue.slice(14, 16),
       /METER|MTR/i.test(t.violation_desc || "") ? 1 : 0,
+      code,
     ]);
   }
   return {
+    schema: manifest.schema,
     lat,
     lon,
     first,
     latest,
+    types: [...codes.values()],
     records,
     downloaded: new Date().toISOString(),
   };

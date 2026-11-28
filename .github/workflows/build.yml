@@ -3,12 +3,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '43 8 * * *'
   workflow_dispatch:
     inputs:
       data:
         description: Data source for tests and mobile apps
         type: choice
-        default: snapshot
+        default: full
         options: [snapshot, recent, full]
 
 permissions:
@@ -31,7 +33,7 @@ jobs:
       - run: uv sync --locked
       - name: Prepare the database and holiday calendar
         env:
-          DATA_MODE: ${{ inputs.data || 'snapshot' }}
+          DATA_MODE: ${{ inputs.data || (github.event_name == 'pull_request' && 'snapshot') || 'full' }}
         run: scripts/prepare-data.sh "$DATA_MODE"
       - run: npm ci --prefix mobile
       - run: uv run --locked python mobile/prepare.py
@@ -69,6 +71,7 @@ jobs:
         id: deploy
 
   android:
+    if: github.event_name != 'schedule'
     needs: prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -99,6 +102,7 @@ jobs:
           if-no-files-found: error
 
   ios:
+    if: github.event_name != 'schedule'
     needs: prepare
     runs-on: macos-26
     timeout-minutes: 45

@@ -24,7 +24,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== base.origin ||
       !url.pathname.startsWith(base.pathname)) return;
   const name = url.pathname.slice(base.pathname.length);
-  if (!SHELL.includes(name) && name !== "" && !/^packs\/\d+_\d+\.pack$/.test(name)) return;
+  if (!SHELL.includes(name) && name !== "" && !/^packs\/h?\d+_\d+\.pack$/.test(name)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     const key = name ? request : home;

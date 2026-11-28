@@ -53,6 +53,13 @@ def test_project_site_geolocation_offline_and_private_garage(tmp_path):
                     assert page.evaluate(
                         "document.documentElement.scrollWidth <= innerWidth"
                     )
+                    expect(page.locator("#tickets")).to_have_value("all")
+                    expect(page.locator("#riskRows tbody tr")).to_have_count(7)
+                    page.locator("#filter").select_option("total")
+                    page.locator("#tickets").select_option("type:TRC7.2.22")
+                    expect(page.locator("#status")).to_have_text("", timeout=30000)
+                    expect(page.locator("#count")).to_have_text(re.compile(r"[1-9][\d,]*"))
+                    page.locator("#tickets").select_option("all")
 
                     page.locator(".parking-reminders summary").click()
                     page.locator("#reminderKind").select_option("pay")

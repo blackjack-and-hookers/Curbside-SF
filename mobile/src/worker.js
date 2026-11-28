@@ -1,8 +1,8 @@
 importScripts("./py/pyodide.js", "./runtime.js");
 self.onmessage = async (e) => {
-  const { id, rows, meta, p, key } = e.data;
+  const { id, rows, meta, p, key, packed } = e.data;
   try {
-    self.postMessage({ id, value: await self.runOffline(rows, meta, p, key) });
+    self.postMessage({ id, value: await self.runOffline(rows, meta, p, key, packed) });
   } catch (err) {
     console.error(err);
     const reason=String(err.message).trim().split("\n").pop();

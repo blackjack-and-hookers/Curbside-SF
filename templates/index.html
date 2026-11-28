@@ -101,6 +101,11 @@
           <details class="meter">
             <summary>Meter payment &amp; arrival</summary>
             <p id="post"></p>
+            <p>Find the eight-digit payment location number on the meter, pay station or overhead sign.</p>
+            <p>Pay by phone with <a href="tel:+18885698864">HotSpot 888-569-8864</a>
+              or <a href="tel:+18777279991">ParkMobile 877-727-9991</a>.
+              <a href="https://www.sfmta.com/getting-around/drive-park/parking-meters/pay-park-your-phone">SFMTA payment instructions</a>
+            </p>
             <label
               >Minutes left on your paid session<input
                 id="paid"
@@ -146,14 +151,22 @@
           <label
             >History range<select id="historyRange">
               <option value="all">All imported dates</option>
-              <option value="365">Last 365 days of data</option>
-              <option value="90">Last 90 days of data</option>
+              <option value="30">Last 30 days</option>
+              <option value="90">Last 90 days</option>
+              <option value="6m">Last 6 months</option>
+              <option value="365">Last year</option>
+              <option value="3y">Last 3 years</option>
+              <option value="5y">Last 5 years</option>
+              <option value="10y">Last 10 years</option>
             </select></label
           >
           <label id="dayBox" hidden>Weekday<select id="day"></select></label
           ><label id="hourBox" hidden
             >Hour in San Francisco<select id="hour"></select
           ></label>
+          <label>Month <input id="historyMonth" type="month" /></label>
+          <label>Specific date <input id="historyDate" type="date" /></label>
+          <button id="clearHistoryDate" type="button">Clear dates</button>
         </div>
         <div class="stats">
           <div>
@@ -178,11 +191,17 @@
             aria-label="Weekly ticket counts, scroll horizontally"
           ></div>
         </details>
-        <p class="note">
-          Counts match historical local weekdays and times. They measure
-          recorded tickets. Estimating the chance that one car gets a ticket
-          would also require knowing how many cars were parked in violation.
-        </p>
+        <details id="citationTrendPanel">
+          <summary>Monthly trend for the current map filter</summary>
+          <p class="note">Select a month from the chart to show its tickets on the map.</p>
+          <div id="citationTrend" tabindex="0" aria-label="Monthly citation trend"></div>
+        </details>
+        <details open>
+          <summary>Historical block citation frequency</summary>
+          <p id="riskContext" class="note"></p>
+          <div id="riskRows"></div>
+          <p class="note">Each sample counts whether any citation mapped to this street segment within 150 metres. The source provides no count of parked cars or violations, so the percentages describe block activity. Posted rules determine when payment is required.</p>
+        </details>
       </section>
       <section class="detail">
         <h2>Rules for this curb</h2>

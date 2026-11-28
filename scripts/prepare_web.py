@@ -84,8 +84,6 @@ def prepare():
         "index.html",
         "garage.html",
         "analysis.html",
-        "analysis.css",
-        "analysis.js",
         "offline-cache.js",
         "reminders.js",
         "reminders.css",

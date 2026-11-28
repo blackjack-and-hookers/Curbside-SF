@@ -10,7 +10,6 @@ import shutil
 import sys
 import tempfile
 from contextlib import ExitStack
-from datetime import timedelta
 from pathlib import Path
 
 import duckdb
@@ -19,6 +18,7 @@ from shapely import from_wkt
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from holidays_sf import read
+from mobile.history_pack import pack_history
 from sync import DATA
 
 RULE = [
@@ -92,22 +92,24 @@ def export():
     ):
         stage = Path(stage)
         latest = db.execute("SELECT latest_ticket FROM coverage").fetchone()[0].date()
-        first = max(
-            latest - timedelta(days=89),
-            db.execute("SELECT first_ticket FROM coverage").fetchone()[0].date(),
-        )
+        first, partial = db.execute(
+            "SELECT first_ticket::DATE,partial FROM coverage"
+        ).fetchone()
         revisions = db.execute(
             "SELECT name,revision FROM sources ORDER BY name"
         ).fetchall()
         version = hashlib.sha256(
             compact(
-                [4, revisions, first.isoformat(), latest.isoformat(), read()]
+                [5, revisions, first.isoformat(), latest.isoformat(), read()]
             ).encode()
         ).hexdigest()[:18]
         package = dest / version
         if not package.exists():
             packs = stage / "packs"
             packs.mkdir()
+            db.execute("SET threads=3")
+            db.execute("SET memory_limit='2GB'")
+            types = pack_history(db, packs)
             streams = {}
 
             def write(key, entry):
@@ -188,28 +190,12 @@ def export():
                         f"{x}_{y}",
                         ["m", post, street, lon, lat, [r[4:] for r in rows if r[4]]],
                     )
-                for lon, lat, day, minute, meter in batches(
-                    db.execute(
-                        "SELECT lon,lat,cast(t AS DATE),minute,meter FROM events WHERE t>=?",
-                        [first],
-                    )
-                ):
-                    x, y = grid(lon, lat)
-                    write(
-                        f"{x}_{y}",
-                        [
-                            "t",
-                            round(lon, 6),
-                            round(lat, 6),
-                            day.isoformat(),
-                            minute,
-                            int(bool(meter)),
-                        ],
-                    )
             with gzip.open(packs / "streets.gz", "wt", compresslevel=6) as f:
                 f.write(compact(list(atlas.values())))
             info = {
-                "schema": 4,
+                "schema": 5,
+                "partial": partial,
+                "types": types,
                 "version": version,
                 "first": first.isoformat(),
                 "latest": latest.isoformat(),

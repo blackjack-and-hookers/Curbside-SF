@@ -477,3 +477,34 @@ dialog::backdrop {
     font-size: 0.8rem;
   }
 }
+
+#riskRows table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+#riskRows th, #riskRows td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+}
+#citationTrend {
+  display: flex;
+  overflow-x: auto;
+  gap: 2px;
+  padding: 8px 2px;
+}
+#citationTrend button {
+  flex: 0 0 30px;
+  display: grid;
+  grid-template-rows: 82px auto;
+  align-items: end;
+  justify-items: center;
+  padding: 2px;
+  font-size: .72rem;
+}
+#citationTrend i {
+  width: 80%;
+  display: block;
+  background: #087b75;
+}

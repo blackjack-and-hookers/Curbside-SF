@@ -183,6 +183,25 @@ $("hour").onchange = () => {
 };
 $("tickets").onchange = load;
 $("historyRange").onchange = load;
+$("historyMonth").onchange = () => {
+  $("historyDate").value = "";
+  load();
+};
+$("historyDate").onchange = () => {
+  $("historyMonth").value = "";
+  load();
+};
+$("clearHistoryDate").onclick = () => {
+  $("historyMonth").value = $("historyDate").value = "";
+  load();
+};
+$("citationTrendPanel").addEventListener("toggle", () => {
+  const chart = $("citationTrend");
+  if ($("citationTrendPanel").open && !chart.dataset.positioned) {
+    chart.scrollLeft = chart.scrollWidth;
+    chart.dataset.positioned = "yes";
+  }
+});
 $("filter").onchange = () => {
   const mode = $("filter").value;
   $("dayBox").hidden = !["day", "dayhour"].includes(mode);
@@ -221,7 +240,7 @@ function reset() {
     "post",
   ])
     write(id, "—");
-  for (const id of ["bars", "weekly", "rules", "curb"]) $(id).replaceChildren();
+  for (const id of ["bars", "weekly", "rules", "curb", "riskRows", "citationTrend", "riskContext"]) $(id).replaceChildren();
   for (const b of $("windows").children) b.lastChild.textContent = "—";
 }
 async function load() {
@@ -240,6 +259,8 @@ async function load() {
       filter: $("filter").value,
       history: $("historyRange").value,
       tickets: $("tickets").value,
+      month: $("historyMonth").value,
+      issue_date: $("historyDate").value,
     });
   if (dayFilter !== null) p.set("day", dayFilter);
   if (hourFilter !== null) p.set("hour", hourFilter);
@@ -326,6 +347,17 @@ function render(d) {
     v = g.verdicts[windowKey],
     minutes = g.windows[windowKey],
     deadlines = g.deadlines;
+  if (d.types && $("tickets").options.length !== d.types.length + 2) {
+    const selected = $("tickets").value;
+    $("tickets").replaceChildren(
+      new Option("All citations", "all"),
+      new Option("Meter-related citations", "meter"),
+      ...d.types.map(([code, desc]) => new Option(
+        code ? (desc ? desc + " · " + code : code) : "No published violation code", "type:" + code
+      )),
+    );
+    $("tickets").value = selected;
+  }
   write("street", title(d.street));
   write(
     "place",
@@ -355,6 +387,12 @@ function render(d) {
   $("curb").value = curb;
   $("day").value = d.day;
   $("hour").value = d.hour;
+  const first = d.coverage.first_ticket;
+  const last = d.coverage.latest_ticket;
+  $("historyDate").min = first;
+  $("historyDate").max = last;
+  $("historyMonth").min = first.slice(0, 7);
+  $("historyMonth").max = last.slice(0, 7);
   write("selectedTime", names[windowKey] + " · " + d.now + " SF");
   $("verdict").className = "verdict " + v;
   const span =
@@ -499,7 +537,68 @@ function render(d) {
     }),
   );
   drawWeek(t);
+  drawCitationTrend(t.trend);
+  drawRisk(t.risk, windowKey);
   drawMap(d);
+}
+
+const riskLabels = {
+  30: "30 days", 90: "90 days", "6m": "6 months", 365: "1 year",
+  "3y": "3 years", "5y": "5 years", "10y": "10 years",
+};
+function drawRisk(rows, windowKey) {
+  const mode = $("filter").value;
+  const day = days[$("day").value];
+  const hour = $("hour").selectedOptions[0]?.textContent;
+  const scope = {
+    scope: "Same weekday and clock times as " + names[windowKey].toLowerCase(),
+    total: "Same weekday and clock times as " + names[windowKey].toLowerCase(),
+    day: "Every recorded hour on " + day + "s",
+    hour: "The hour beginning at " + hour + " each day",
+    dayhour: day + "s during the hour beginning at " + hour,
+  }[mode];
+  write("riskContext", rows.length
+    ? scope + ". Compared through the last full date of published data."
+    : "This curb has no mapped street segment for a block estimate.");
+  const table = document.createElement("table");
+  const header = table.createTHead().insertRow();
+  for (const label of ["Lookback", "Windows with a citation", "Frequency"]) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = label;
+    header.append(th);
+  }
+  const body = table.createTBody();
+  for (const row of rows) {
+    const line = body.insertRow();
+    line.insertCell().textContent = riskLabels[row.window];
+    line.insertCell().textContent = fmt(row.hits) + " / " + fmt(row.sessions) +
+      (row.partial ? " · partial history" : "");
+    line.insertCell().textContent = row.percent === null ? "—" : row.percent + "%";
+  }
+  $("riskRows").replaceChildren(...(rows.length ? [table] : []));
+}
+function drawCitationTrend(trend) {
+  const el = $("citationTrend");
+  const max = Math.max(1, ...trend.map(([, count]) => count));
+  const view = el.scrollLeft;
+  el.replaceChildren(...trend.map(([month, count]) => {
+    const btn = document.createElement("button");
+    const bar = document.createElement("i");
+    btn.type = "button";
+    btn.title = month + " · " + fmt(count) + " citations";
+    btn.setAttribute("aria-label", btn.title);
+    btn.setAttribute("aria-pressed", String($("historyMonth").value === month));
+    bar.style.height = (4 + 76 * count / max) + "px";
+    btn.append(bar, month.endsWith("-01") ? month.slice(0, 4) : month.slice(5));
+    btn.onclick = () => {
+      $("historyMonth").value = month;
+      $("historyDate").value = "";
+      load();
+    };
+    return btn;
+  }));
+  el.scrollLeft = view;
 }
 load();
 setInterval(() => {

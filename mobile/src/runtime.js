@@ -6,6 +6,7 @@ async function offlineRuntime() {
   const runtime = await self.loadPyodide({ indexURL: url.href });
   const resources = [
     ["/home/pyodide/parking.py", "parking.py"],
+    ["/home/pyodide/citation_stats.py", "citation_stats.py"],
     ["/home/pyodide/offline.py", "offline.py"],
     ["/usr/share/zoneinfo/America/Los_Angeles", "pacific.tzif"],
   ];
@@ -21,12 +22,12 @@ async function offlineRuntime() {
   return runtime;
 }
 let loadedKey;
-self.runOffline = async function (records, meta, p, key) {
+self.runOffline = async function (records, meta, p, key, packed) {
   pythonReady ??= offlineRuntime();
   const rt = await pythonReady;
   if (loadedKey !== key) {
-    rt.globals.set("bundle_json", JSON.stringify([records, meta]));
-    rt.runPython("offline_rows, offline_meta = json.loads(bundle_json)");
+    rt.globals.set("bundle_json", JSON.stringify([records, meta, packed]));
+    rt.runPython("offline_rows, offline_meta, archives = json.loads(bundle_json)");
     rt.globals.delete("bundle_json");
     loadedKey = key;
   }
@@ -34,7 +35,7 @@ self.runOffline = async function (records, meta, p, key) {
   try {
     return JSON.parse(
       rt.runPython(
-        "json.dumps(lookup(offline_rows, offline_meta, json.loads(query_json)))",
+        "json.dumps(lookup(offline_rows, offline_meta, json.loads(query_json), archives))",
       ),
     );
   } finally {

@@ -53,6 +53,7 @@ def prepare():
         Path("/usr/share/zoneinfo/America/Los_Angeles"), runtime / "pacific.tzif"
     )
     shutil.copyfile(ROOT / "parking.py", runtime / "parking.py")
+    shutil.copyfile(ROOT / "citation_stats.py", runtime / "citation_stats.py")
     shutil.copyfile(HERE / "src/offline.py", runtime / "offline.py")
     for name in ("worker.js", "runtime.js"):
         shutil.copyfile(HERE / "src" / name, out / name)
@@ -85,18 +86,10 @@ def prepare():
         assert script in s
         s = s.replace(script, '    <script src="/mobile.js"></script>\n' + script)
         if name == "index":
-            a = (
-                s.index("<label\n            >History range")
-                if "<label\n            >History range" in s
-                else s.index("<label>History range")
-            )
-            b = s.index("</select", a)
-            c = s.index(">", s.index("</label", b)) + 1
-            s = s[:a] + '<input type="hidden" id="historyRange" value="all">' + s[c:]
             s = s.replace(
                 '<p id="status" role="status"></p>',
                 """<section class="offlineControls"><div><b>Offline parking guide</b><p id="offlineDate">Loading the city map…</p></div>
-            <button id="dataRefresh">Refresh nearby from DataSF</button><p id="offlineStatus" role="status">Downloads the latest published rules and 90 days of tickets around the selected location.</p></section><p id="status" role="status"></p>""",
+            <button id="dataRefresh">Refresh nearby from DataSF</button><p id="offlineStatus" role="status">Downloads the latest published rules and recent citations around the selected location.</p></section><p id="status" role="status"></p>""",
             )
             s = s.replace(
                 '<p id="active"></p>', '<p id="spaceCount"></p><p id="active"></p>'

@@ -2,7 +2,7 @@ import fcntl
 import os
 import threading
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import date, datetime
 
 import duckdb
 import numpy as np
@@ -11,7 +11,8 @@ from flask import Flask, abort, jsonify, render_template, request
 from shapely import Point
 from shapely.ops import nearest_points
 
-from history import MX, MY, history
+from citation_archive import catalog, events, view_sql
+from citation_stats import LOOKBACKS, MX, MY, project, segment_match, summarize
 from holidays_sf import read as holiday_calendar
 from parking import SF, SIDE, safe_parking, time_label
 from sync import DATA
@@ -42,6 +43,8 @@ class MapIndex:
         self.posts = [r[:2] for r in result]
         self.post_points = shapely.points([[r[2] * MX, r[3] * MY] for r in result])
         self.post_tree = shapely.STRtree(self.post_points)
+        self.citations = view_sql(db)
+        self.types = catalog(db, self.citations)
 
     def options(self, point):
         home = int(self.tree.nearest(point))
@@ -206,26 +209,46 @@ def parking():
         covered = records(db.execute("SELECT * FROM coverage"))[0]
         latest = covered["latest_ticket"].date()
         earliest = covered["first_ticket"].date()
-        lookback = request.args.get("history", "all")
-        if lookback not in {"all", "90", "365"}:
+        params = request.args.to_dict() | {"day": day, "hour": hour}
+        if params.get("history", "all") not in {"all", *(row[0] for row in LOOKBACKS)}:
             abort(400, "Unknown history range.")
-        first = (
-            earliest
-            if lookback == "all"
-            else max(earliest, latest - timedelta(days=int(lookback) - 1))
+        try:
+            if params.get("issue_date"):
+                date.fromisoformat(params["issue_date"])
+            if params.get("month"):
+                date.fromisoformat(params["month"] + "-01")
+        except ValueError:
+            abort(400, "Invalid citation date or month.")
+        covered.update(
+            first_ticket=earliest.isoformat(), latest_ticket=latest.isoformat()
         )
-        covered.update(first_ticket=first.isoformat(), latest_ticket=latest.isoformat())
-        tickets = history(
-            db,
+        nearby = idx.tree.query(snap.buffer(260))
+
+        def block_zone(n):
+            geom = idx.geom(n)
+            shape = geom["coordinates"]
+            paths = [shape] if geom["type"] == "LineString" else shape
+            return ("z", *idx.zones[n], paths)
+
+        query = events(db, idx.citations)
+        citation_rows = db.execute(
+            f"""SELECT * FROM ({query})
+            WHERE x BETWEEN ? AND ? AND y BETWEEN ? AND ?""",
+            [x - 150 / MX, x + 150 / MX, y - 150 / MY, y + 150 / MY],
+        ).fetchall()
+        tickets = summarize(
+            (
+                (lon, lat, issue.toordinal(), minute, meter, code)
+                for lon, lat, issue, minute, meter, code in citation_rows
+            ),
             x,
             y,
             start,
             guide["windows"][horizon],
-            filter_mode,
-            day,
-            hour,
-            request.args.get("tickets") == "meter",
-            first if lookback != "all" else None,
+            params,
+            earliest,
+            latest,
+            segment_match(block_zone(i), (block_zone(n) for n in nearby), project),
         )
         options = {
             key: {
@@ -236,7 +259,6 @@ def parking():
             for key, n in picks.items()
         }
         labels = list(dict.fromkeys(r["label"] for r in rules if r["label"]))
-        nearby = idx.tree.query(snap.buffer(260))
         outlines = [idx.geom(n) for n in nearby]
         return jsonify(
             street=street,
@@ -252,6 +274,7 @@ def parking():
                 for r in sweeps
             ],
             tickets=tickets,
+            types=idx.types,
             coverage=covered,
             now=time_label(start),
             start=start,

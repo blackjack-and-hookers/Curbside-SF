@@ -52,23 +52,39 @@ async function bundled(lat, lon, meta) {
       const name = i + "_" + j + ".gz";
       if (meta.files[name]) names.push(name);
     }
-  const chunks = await Promise.all(
-    names.map(async (name) => {
-      if (cache.has(name)) return cache.get(name);
-      const res = await fetch("packs/" + name.replace(/\.gz$/, ".pack"));
-      if (!res.ok) throw Error("Could not read the bundled map.");
-      const rows = decode(await res.arrayBuffer())
-        .trim()
-        .split("\n")
-        .filter(Boolean)
-        .map((line) => JSON.parse(line));
-      if (cache.size >= 20) cache.delete(cache.keys().next().value);
-      cache.set(name, rows);
-      return rows;
-    }),
-  );
-  return chunks.flat();
+  return (await Promise.all(names.map((name) => fetchPack(name, false)))).flat();
 }
+async function fetchPack(name, binary) {
+  if (cache.has(name)) return cache.get(name);
+  const res = await fetch("packs/" + name.replace(/\.gz$/, ".pack"));
+  if (!res.ok) throw Error("Could not read the bundled map.");
+  const bytes = await res.arrayBuffer();
+  let data;
+  if (binary) {
+    const raw = new Uint8Array(bytes);
+    let str = "";
+    for (let i = 0; i < raw.length; i += 16384)
+      str += String.fromCharCode(...raw.subarray(i, i + 16384));
+    data = btoa(str);
+  } else {
+    data = decode(bytes).trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  }
+  if (cache.size >= 50) cache.delete(cache.keys().next().value);
+  cache.set(name, data);
+  return data;
+}
+async function archives(lat, lon, meta) {
+  const x = Math.floor((lon + 123) * 150);
+  const y = Math.floor((lat - 37) * 150);
+  const names = [];
+  for (let i = x - 1; i <= x + 1; i++)
+    for (let j = y - 1; j <= y + 1; j++) {
+      const name = `h${i}_${j}.gz`;
+      if (meta.files[name]) names.push(name);
+    }
+  return Promise.all(names.map((name) => fetchPack(name, true)));
+}
+
 let worker,
   serial = 0,
   fallbackReady,
@@ -83,7 +99,7 @@ function loadScript(url) {
     document.head.append(script);
   });
 }
-async function engine(rows, meta, p, key) {
+async function engine(rows, meta, p, key, packed) {
   if (worker === undefined) {
     try {
       worker = new Worker("worker.js");
@@ -97,7 +113,7 @@ async function engine(rows, meta, p, key) {
         worker.terminate();
         worker = null;
         for (const c of calls.values())
-          c.resolve(engine(c.rows, c.meta, c.p, c.key));
+          c.resolve(engine(c.rows, c.meta, c.p, c.key, c.packed));
         calls.clear();
       };
     } catch {
@@ -109,14 +125,15 @@ async function engine(rows, meta, p, key) {
       loadScript("runtime.js"),
     );
     await fallbackReady;
-    return self.runOffline(rows, meta, p, key);
+    return self.runOffline(rows, meta, p, key, packed);
   }
   return new Promise((resolve, reject) => {
     const id = ++serial;
-    calls.set(id, { resolve, reject, rows, meta, p, key });
+    calls.set(id, { resolve, reject, rows, meta, p, key, packed });
     worker.postMessage({
       id,
       rows: sentKey === key ? null : rows,
+      packed: sentKey === key ? null : packed,
       meta,
       p,
       key,
@@ -135,15 +152,20 @@ async function lookup(p) {
   const descriptors = await readStore("descriptors", "getAll");
   const area = descriptors
     .filter(
-      (a) => Math.hypot((lat - a.lat) * 111000, (lon - a.lon) * 87900) <= 100,
+      (a) => a.schema === base.schema && Math.hypot((lat - a.lat) * 111000, (lon - a.lon) * 87900) <= 100,
     )
     .sort((a, b) => b.downloaded.localeCompare(a.downloaded))[0];
-  const rows = area
-    ? await readStore("areas", "get", area.key)
-    : await bundled(lat, lon, base);
+  const [saved, packed] = await Promise.all([
+    area ? readStore("areas", "get", area.key) : bundled(lat, lon, base),
+    archives(lat, lon, base),
+  ]);
+  const useLiveTickets = area && area.latest >= base.latest;
+  const rows = area && !useLiveTickets ? saved.filter((row) => row[0] !== "t") : saved;
   const { files, ...small } = base;
-  const meta = area
-    ? { ...small, first: area.first, latest: area.latest }
+  const codes = new Set(base.types.map(([code]) => code));
+  const meta = useLiveTickets
+    ? { ...small, liveFirst: area.first, latest: area.latest,
+        types: [...base.types, ...(area.types || []).filter(([code]) => !codes.has(code))] }
     : small;
   const key = area
     ? area.key + area.downloaded
@@ -152,7 +174,7 @@ async function lookup(p) {
       Math.floor((lon + 123) * 150) +
       ":" +
       Math.floor((lat - 37) * 150);
-  const result = await engine(rows, meta, p, key);
+  const result = await engine(rows, meta, p, key, packed);
   if (request === sequence) {
     $("offlineDate").textContent =
       (area ? "Nearby download · " : "Bundled city map · ") +
