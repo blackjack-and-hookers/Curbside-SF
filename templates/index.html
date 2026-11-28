@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Curbside SF · Parking guide</title>
+    <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="shell mast">
+        <a href="/" class="brand"><b>P</b> Curbside <span>SF</span></a>
+        <nav aria-label="Vehicles">
+          <a class="official" href="/garage">My cars</a
+          ><a
+            class="official"
+            href="https://wmq.etimspayments.com/pbw/include/sanfrancisco/input.jsp"
+            rel="noreferrer"
+            target="_blank"
+            aria-label="Check my car now on SFMTA (opens in a new tab)"
+            >Check my car now ↗</a
+          >
+        </nav>
+      </div>
+    </header>
+    <main class="shell">
+      <section class="location">
+        <div>
+          <div id="origin" class="kicker">Example curb</div>
+          <h1 id="street">Van Ness Ave</h1>
+          <p id="place">Finding the mapped curb…</p>
+        </div>
+        <button class="locate" id="locate">◎ &nbsp; Use my location</button>
+      </section>
+      <p id="status" role="status"></p>
+      <div class="workspace">
+        <section class="map-panel">
+          <div class="bar">
+            <h2>Curb map</h2>
+            <span>Tap a curb to inspect it</span>
+          </div>
+          <div
+            id="map"
+            aria-label="Interactive San Francisco curb and citation map"
+          ></div>
+          <div class="legend">
+            <i></i> Selected curb <span class="ramp"></span> Lower to higher
+            ticket count
+          </div>
+          <div class="controls">
+            <label
+              >Compare curbs<select id="curb">
+                <option value="here">This side of the street</option>
+              </select></label
+            >
+            <details class="coords">
+              <summary>Enter coordinates</summary>
+              <form novalidate id="coords">
+                <label
+                  >Latitude<input
+                    type="number"
+                    step="any"
+                    id="lat"
+                    required /></label
+                ><label
+                  >Longitude<input
+                    type="number"
+                    step="any"
+                    id="lon"
+                    required /></label
+                ><button>Find curb</button>
+              </form>
+            </details>
+          </div>
+        </section>
+        <section class="guide">
+          <div class="bar"><h2>Is it safe to park here?</h2></div>
+          <div class="verdict" id="verdict">
+            <span class="kicker" id="selectedTime">Next 4 hours</span>
+            <h3 id="verdictTitle">Checking rules…</h3>
+            <p id="verdictText"></p>
+            <div id="deadlines"></div>
+          </div>
+          <div
+            class="windows"
+            role="group"
+            aria-label="Parking time window"
+            id="windows"
+          ></div>
+          <div id="customBox" hidden>
+            <label
+              >Custom stay in minutes<input
+                id="custom"
+                type="number"
+                min="1"
+                max="4320"
+                value="120"
+            /></label>
+          </div>
+          <details class="meter">
+            <summary>Meter payment &amp; arrival</summary>
+            <p id="post"></p>
+            <label
+              >Minutes left on your paid session<input
+                id="paid"
+                type="number"
+                min="0"
+                max="4320"
+                value="0" /></label
+            ><label
+              >Minutes already parked<input
+                id="parked"
+                type="number"
+                min="0"
+                max="10080"
+                value="0" /></label
+            ><button id="apply">Apply to this curb</button>
+          </details>
+        </section>
+      </div>
+      <section class="history">
+        <div class="section-title">
+          <div>
+            <div class="kicker">Within 150 metres</div>
+            <h2>Ticket history</h2>
+          </div>
+          <span id="coverage"></span>
+        </div>
+        <div class="filters">
+          <label
+            >Map counts<select id="filter">
+              <option value="scope">Selected parking window</option>
+              <option value="total">Total across all times</option>
+              <option value="day">By weekday</option>
+              <option value="hour">By time of day</option>
+              <option value="dayhour">By weekday and time</option>
+            </select></label
+          >
+          <label
+            >Violation type<select id="tickets">
+              <option value="all">All tickets</option>
+              <option value="meter">Meter-related tickets</option>
+            </select></label
+          >
+          <label
+            >History range<select id="historyRange">
+              <option value="all">All imported dates</option>
+              <option value="365">Last 365 days of data</option>
+              <option value="90">Last 90 days of data</option>
+            </select></label
+          >
+          <label id="dayBox" hidden>Weekday<select id="day"></select></label
+          ><label id="hourBox" hidden
+            >Hour in San Francisco<select id="hour"></select
+          ></label>
+        </div>
+        <div class="stats">
+          <div>
+            <strong id="count">—</strong><span>tickets on the map</span>
+          </div>
+          <div>
+            <strong id="peak">—</strong
+            ><span id="peakInfo"
+              >Busiest recorded interval in your parking window</span
+            >
+          </div>
+        </div>
+        <details>
+          <summary>Ticket counts within this parking window</summary>
+          <div id="bars"></div>
+        </details>
+        <details>
+          <summary>Weekly heat map by weekday and hour</summary>
+          <div
+            id="weekly"
+            tabindex="0"
+            aria-label="Weekly ticket counts, scroll horizontally"
+          ></div>
+        </details>
+        <p class="note">
+          Counts match historical local weekdays and times. They measure
+          recorded tickets. Estimating the chance that one car gets a ticket
+          would also require knowing how many cars were parked in violation.
+        </p>
+      </section>
+      <section class="detail">
+        <h2>Rules for this curb</h2>
+        <p id="assumption">
+          For a passenger car without a permit or placard. Confirm the curb,
+          meter display, temporary signs and crosswalk clearance on arrival.
+        </p>
+        <p id="active"></p>
+        <details>
+          <summary>Recurring schedule &amp; source dates</summary>
+          <ul id="rules"></ul>
+          <p id="dates"></p>
+        </details>
+        <p>
+          Holiday and event schedules can change these hours.
+          <a
+            href="https://www.sfmta.com/getting-around/drive-park/holiday-enforcement-schedule"
+            >Holiday enforcement</a
+          >
+          ·
+          <a
+            href="https://www.sfmta.com/getting-around/drive-park/how-avoid-parking-tickets"
+            >SFMTA parking guide</a
+          >
+        </p>
+      </section>
+    </main>
+    <footer class="shell">
+      Public data ·
+      <a href="https://data.sf.gov/d/ab4h-6ztd">Parking citations</a> ·
+      <a href="https://data.sf.gov/d/wntw-x37e">Digital Curb</a> ·
+      <a href="https://data.sf.gov/d/qq7v-hds4">Meter policies</a> ·
+      <a href="https://data.sf.gov/d/yhqp-riqs">Street sweeping</a>
+    </footer>
+    <script src="/static/vendor/leaflet/leaflet.js"></script>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

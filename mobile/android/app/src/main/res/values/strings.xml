@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Curbside SF</string>
+    <string name="title_activity_main">Curbside SF</string>
+    <string name="package_name">org.curbside.sf</string>
+    <string name="custom_url_scheme">org.curbside.sf</string>
+</resources>

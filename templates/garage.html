@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>My cars · Curbside SF</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="shell mast">
+        <a href="/" class="brand"><b>P</b> Curbside <span>SF</span></a
+        ><a class="official" href="/">Parking guide</a>
+      </div>
+    </header>
+    <main class="shell">
+      <section class="location">
+        <div>
+          <div class="kicker">Saved on this browser</div>
+          <h1>My cars</h1>
+          <p>Keep your vehicle details ready for the SFMTA citation lookup.</p>
+        </div>
+      </section>
+      <section class="detail">
+        <h2 id="formTitle">Add a car</h2>
+        <form novalidate id="carForm" class="filters">
+          <label
+            >Nickname (optional)<input id="nickname" autocomplete="off"
+          /></label>
+          <label
+            >Registration state or province<input
+              id="registration"
+              autocomplete="off"
+              value="CA"
+          /></label>
+          <label
+            >License plate<input
+              id="plate"
+              required
+              autocomplete="off"
+              spellcheck="false"
+          /></label>
+          <label
+            >Vehicle identification number<input
+              id="vin"
+              type="password"
+              required
+              autocomplete="off"
+              spellcheck="false"
+              aria-describedby="vinHelp"
+          /></label>
+          <button type="button" id="showVin" aria-pressed="false">
+            Show VIN
+          </button>
+          <button class="locate" id="save">Save car</button
+          ><button type="button" id="cancel" hidden>Cancel edit</button>
+        </form>
+        <p class="note" id="vinHelp">
+          Enter the full VIN. Older vehicles may have a shorter identifier. Use
+          a private browser profile on a device you control. Clearing site data
+          removes saved cars.
+        </p>
+        <p id="garageStatus" role="status"></p>
+      </section>
+      <section class="detail">
+        <div class="section-title">
+          <h2>Saved cars</h2>
+          <a
+            href="https://wmq.etimspayments.com/pbw/include/sanfrancisco/input.jsp"
+            target="_blank"
+            rel="noreferrer"
+            >Open SFMTA lookup ↗</a
+          >
+        </div>
+        <p>
+          Choose a car, copy its plate and final five VIN characters, then
+          complete the CAPTCHA on SFMTA’s site.
+        </p>
+        <div id="cars"></div>
+      </section>
+      <dialog id="removeDialog" aria-labelledby="removeTitle">
+        <h2 id="removeTitle">Remove this car?</h2>
+        <p id="removeText"></p>
+        <button id="keep" autofocus>Keep car</button>
+        <button id="confirmRemove">Remove car</button>
+      </dialog>
+    </main>
+    <script src="/static/garage.js"></script>
+  </body>
+</html>

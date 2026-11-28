@@ -1,0 +1,28 @@
+{
+  "name": "curbside-sf-mobile",
+  "version": "1.0.0",
+  "description": "Offline San Francisco parking guide",
+  "scripts": {
+    "build": "uv run python prepare.py && cap sync",
+    "android": "cap open android",
+    "ios": "cap open ios"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "commonjs",
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/browser": "^8.0.5",
+    "@capacitor/clipboard": "^8.0.1",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/geolocation": "^8.2.6",
+    "@capacitor/ios": "^8.6.3",
+    "fflate": "^0.8.3",
+    "pyodide": "^0.29.5"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "esbuild": "^0.28.2"
+  },
+  "private": true
+}
