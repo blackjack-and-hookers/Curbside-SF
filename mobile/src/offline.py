@@ -6,7 +6,7 @@ import math
 import struct
 from datetime import date, datetime
 
-from citation_stats import project, segment_match, summarize
+from citation_stats import RADIUS, project, segment_match, summarize
 from parking import SF, SIDE, safe_parking, time_label
 
 MX, MY = 87900, 111000
@@ -26,11 +26,17 @@ def geometry(zone):
     return {"type": "MultiLineString", "coordinates": zone[7]}
 
 
-def packed_events(archives, types, live_first=None):
+def packed_events(archives, types, center, live_first=None):
+    x = round((center[0] + 123) * 1_000_000)
+    y = round((center[1] - 37) * 1_000_000)
+    dx = math.ceil(RADIUS / MX * 1_000_000) + 1
+    dy = math.ceil(RADIUS / MY * 1_000_000) + 1
     for archive in archives:
         data = gzip.decompress(base64.b64decode(archive))
         for lon, lat, issue, minutes, code_id in struct.iter_unpack("<iiHHH", data):
             ordinal = issue + 693596
+            if abs(lon - x) > dx or abs(lat - y) > dy:
+                continue
             if live_first is None or ordinal < live_first:
                 yield (
                     lon / 1000000 - 123,
@@ -42,10 +48,10 @@ def packed_events(archives, types, live_first=None):
                 )
 
 
-def ticket_events(rows, archives, meta):
+def ticket_events(rows, archives, meta, center):
     live_first = meta.get("liveFirst")
     ordinal = date.fromisoformat(live_first).toordinal() if live_first else None
-    yield from packed_events(archives, meta["types"], ordinal)
+    yield from packed_events(archives, meta["types"], center, ordinal)
     for _, lon, lat, issue, minute, meter, *code in (r for r in rows if r[0] == "t"):
         yield (
             lon,
@@ -120,7 +126,7 @@ def lookup(rows, meta, p, archives=()):
     first = date.fromisoformat(meta["first"])
     latest = date.fromisoformat(meta["latest"])
     tickets = summarize(
-        ticket_events(rows, archives, meta),
+        ticket_events(rows, archives, meta, (lon, lat)),
         lon,
         lat,
         start,

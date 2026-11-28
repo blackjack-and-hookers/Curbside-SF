@@ -73,16 +73,21 @@ async function fetchPack(name, binary) {
   cache.set(name, data);
   return data;
 }
-async function archives(lat, lon, meta) {
-  const x = Math.floor((lon + 123) * 150);
-  const y = Math.floor((lat - 37) * 150);
+async function archives(lat, lon, meta, curb) {
+  // A same-side snap can move at most 35 metres. Cross streets and the
+  // opposite curb may be farther from the original point.
+  const reach = curb === "here" ? 185 : 600;
+  const x = (lon + 123) * 150;
+  const y = (lat - 37) * 150;
+  const dx = reach * 150 / 87900;
+  const dy = reach * 150 / 111000;
   const names = [];
-  for (let i = x - 1; i <= x + 1; i++)
-    for (let j = y - 1; j <= y + 1; j++) {
+  for (let i = Math.floor(x - dx); i <= Math.floor(x + dx); i++)
+    for (let j = Math.floor(y - dy); j <= Math.floor(y + dy); j++) {
       const name = `h${i}_${j}.gz`;
       if (meta.files[name]) names.push(name);
     }
-  return Promise.all(names.map((name) => fetchPack(name, true)));
+  return [names.join(","), await Promise.all(names.map((name) => fetchPack(name, true)))];
 }
 
 let worker,
@@ -155,9 +160,9 @@ async function lookup(p) {
       (a) => a.schema === base.schema && Math.hypot((lat - a.lat) * 111000, (lon - a.lon) * 87900) <= 100,
     )
     .sort((a, b) => b.downloaded.localeCompare(a.downloaded))[0];
-  const [saved, packed] = await Promise.all([
+  const [saved, [archiveKey, packed]] = await Promise.all([
     area ? readStore("areas", "get", area.key) : bundled(lat, lon, base),
-    archives(lat, lon, base),
+    archives(lat, lon, base, p.curb),
   ]);
   const useLiveTickets = area && area.latest >= base.latest;
   const rows = area && !useLiveTickets ? saved.filter((row) => row[0] !== "t") : saved;
@@ -174,7 +179,7 @@ async function lookup(p) {
       Math.floor((lon + 123) * 150) +
       ":" +
       Math.floor((lat - 37) * 150);
-  const result = await engine(rows, meta, p, key, packed);
+  const result = await engine(rows, meta, p, key + ":" + archiveKey, packed);
   if (request === sequence) {
     $("offlineDate").textContent =
       (area ? "Nearby download · " : "Bundled city map · ") +

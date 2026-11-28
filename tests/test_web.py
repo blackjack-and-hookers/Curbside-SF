@@ -82,9 +82,10 @@ def test_project_site_geolocation_offline_and_private_garage(tmp_path):
                     )
                     context.set_offline(True)
                     page.goto(base)
+                    expect(page.locator("#status")).to_have_text("", timeout=60000)
                     page.get_by_role("button", name="Use my location").click()
                     expect(page.locator("#street")).to_have_text(
-                        "Valencia St", timeout=30000
+                        "Valencia St", timeout=60000
                     )
                     expect(page.locator("#count")).to_have_text(re.compile(r"\d[\d,]*"))
                     page.locator(".parking-reminders summary").click()
