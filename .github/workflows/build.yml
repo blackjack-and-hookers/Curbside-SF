@@ -35,14 +35,38 @@ jobs:
         run: scripts/prepare-data.sh "$DATA_MODE"
       - run: npm ci --prefix mobile
       - run: uv run --locked python mobile/prepare.py
+      - run: uv run --locked python scripts/prepare_web.py
       - run: uv run --locked playwright install --with-deps chromium
       - run: uv run --locked python -m pytest -q
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: dist/web
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: offline-web-assets
           path: mobile/www/
           if-no-files-found: error
           retention-days: 3
+
+  pages:
+    name: Deploy public web app
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        id: deploy
 
   android:
     needs: prepare

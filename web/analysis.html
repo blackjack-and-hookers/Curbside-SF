@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Parking citation analysis · Curbside SF</title>
+  <link rel="stylesheet" href="static/style.css" />
+  <link rel="stylesheet" href="analysis.css" />
+  <script src="analysis.js" defer></script>
+  <script src="offline-cache.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="shell mast">
+      <a href="./" class="brand"><b>P</b> Curbside <span>SF</span></a>
+      <nav aria-label="Main">
+        <a class="official" href="./">Parking guide</a>
+        <a class="official" href="garage.html">My cars</a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="location">
+      <div>
+        <h1>Parking citation analysis</h1>
+        <p>Meter-related citations issued in San Francisco, from SFMTA’s DataSF publication.</p>
+      </div>
+    </section>
+    <p id="analysis-summary" class="analysis-summary" role="status">Loading the latest report…</p>
+    <nav class="report-nav" aria-label="Charts">
+      <a href="#timing">Weekday and hour</a>
+      <a href="#places">Neighborhoods</a>
+      <a href="#trend">Monthly trends</a>
+      <a href="#violations">Violation descriptions</a>
+    </nav>
+    <div class="analysis-grid">
+      <section class="detail" id="timing">
+        <div class="section-title"><h2>Weekday and hour</h2><a data-csv="weekday-hour">CSV</a></div>
+        <img data-chart="weekday-hour" alt="Heatmap of meter citations by local issue hour and weekday." />
+      </section>
+      <section class="detail" id="places">
+        <div class="section-title"><h2>Neighborhoods</h2><a data-csv="neighborhoods">CSV</a></div>
+        <img data-chart="neighborhoods" alt="Bar chart ranking neighborhoods by total meter citations." loading="lazy" />
+      </section>
+      <section class="detail" id="trend">
+        <div class="section-title"><h2>Monthly trends</h2><a data-csv="monthly-trend">CSV</a></div>
+        <img data-chart="monthly-trend" alt="Monthly meter ticket counts compared with the same months one year earlier." loading="lazy" />
+      </section>
+      <section class="detail" id="violations">
+        <div class="section-title"><h2>Violation descriptions</h2><a data-csv="violations">CSV</a></div>
+        <img data-chart="violations" alt="Bar chart of meter ticket counts by recorded violation description." loading="lazy" />
+      </section>
+    </div>
+    <p class="note">The charts show issued tickets. Calculating an individual driver’s odds would require parking occupancy data.</p>
+    <p><a href="https://github.com/blackjack-and-hookers/Curbside-SF-Analysis/blob/main/reports/latest/README.md">Read the full report and methodology ↗</a></p>
+  </main>
+</body>
+</html>

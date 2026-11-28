@@ -1,0 +1,31 @@
+          <details class="meter parking-reminders">
+            <summary>Parking reminders <span id="reminderCount"></span></summary>
+            <form id="reminderForm" novalidate>
+              <label>What to do<select id="reminderKind">
+                <option value="move">Move the car</option>
+                <option value="pay">Feed the meter</option>
+              </select></label>
+              <label>Deadline<select id="reminderSource">
+                <option value="mapped">Use the mapped deadline</option>
+                <option value="manual">Set my own time</option>
+              </select></label>
+              <p id="reminderDeadline" class="note"></p>
+              <label id="reminderTimeLabel" hidden>Minutes until deadline
+                <input id="reminderMinutes" type="number" min="1" max="4320" step="1" value="30" />
+              </label>
+              <label>Remind me<select id="reminderLead">
+                <option value="0">At the deadline</option>
+                <option value="5" selected>5 minutes before</option>
+                <option value="10">10 minutes before</option>
+                <option value="15">15 minutes before</option>
+                <option value="30">30 minutes before</option>
+              </select></label>
+              <div class="garageActions">
+                <button class="locate">Save reminder</button>
+                <button type="button" id="enableNotifications" hidden>Enable device notifications</button>
+              </div>
+            </form>
+            <p id="reminderStatus" class="note" role="status">Keep Curbside SF open for browser alerts. Add a saved reminder to your calendar for alerts when the app is closed.</p>
+            <ul id="reminderList"></ul>
+          </details>
+          <p id="reminderAlert" class="reminder-alert" role="alert" hidden></p>

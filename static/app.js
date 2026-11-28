@@ -203,6 +203,7 @@ for (const [key, name] of Object.entries(names)) {
 }
 function reset() {
   last = null;
+  window.CurbsideReminders?.update(null);
   layer.clearLayers();
   write("street", "Choose a mapped curb");
   write("place", "Tap the map or use the coordinate fields.");
@@ -319,6 +320,7 @@ function drawMap(d) {
 }
 function render(d) {
   refreshPaymentFields(d.start);
+  window.CurbsideReminders?.update(d);
   const g = d.guide,
     t = d.tickets,
     v = g.verdicts[windowKey],

@@ -2,6 +2,14 @@
 
 A local San Francisco parking guide for a passenger car without a permit or placard. Select a curb by map, coordinates or browser geolocation. Compare its opposite side and the nearest mapped curb on either bounding cross street.
 
+## Public web app
+
+Choose **Use my location** to center the curb map and load nearby parking rules, deadlines, mapped parking capacity, and the 90-day citation heatmap. You can also select a curb on the map or enter coordinates. Choose **Refresh nearby from DataSF** for the latest published data around that curb, or **Save city map offline** to download the map and parking data into your browser. The analysis page displays the latest charts and CSVs from Curbside-SF-Analysis. [Open Curbside SF](https://blackjack-and-hookers.github.io/Curbside-SF/) · [Citation analysis](https://blackjack-and-hookers.github.io/Curbside-SF/analysis.html)
+
+**My cars** requires no account. The public site stores saved plates, registration states, and VINs in IndexedDB in your browser. It does not transmit them with HTTP requests. Copy the plate and VIN ending to check for a citation on the official SFMTA portal. That lookup requires the portal’s CAPTCHA. [Open My cars](https://blackjack-and-hookers.github.io/Curbside-SF/garage.html)
+
+Open **Parking reminders** to set a move-car or meter-payment alert from the mapped deadline or your own time. Enable device notifications and keep the web app open for browser delivery. To receive an alert after closing the app, use **Add to calendar**, open the downloaded event, and confirm its alert in your calendar.
+
 ## Start the parking guide
 
 On Linux or macOS, install Git LFS, zstd, and uv. The commands below use the same dependency lock and database as the default CI build. Allow about 5 GB for the clone, LFS cache, expanded database and Python environment. A fresh full import needs additional space for downloads and a replacement database.
@@ -57,6 +65,15 @@ If you expanded an older snapshot, move `data/parking.duckdb` to a backup path b
 ## Build and test
 
 The GitHub workflow runs on pushes to main and on pull requests. A manual run accepts `snapshot`, `recent`, or `full` as its data input. The Linux job loads the data, exports the 90-day offline pack and runs pytest, including a Chromium garage test and an offline-to-desktop count comparison. Android and iOS jobs consume that same pack. Download the debug-signed Android APK or the zipped iOS Simulator app from the workflow run. Device distribution on iOS requires Apple signing. [Actions builds](https://github.com/blackjack-and-hookers/Curbside-SF/actions/workflows/build.yml) · [Native build guide](mobile/README.md)
+
+Successful builds on main also publish `dist/web/` through GitHub Pages. To preview that static build locally, prepare the database and run:
+
+```sh
+npm ci --prefix mobile
+uv run --locked python mobile/prepare.py
+uv run --locked python scripts/prepare_web.py
+uv run --locked python -m http.server 8766 -d dist/web
+```
 
 To run the same tests locally after preparing the database:
 
